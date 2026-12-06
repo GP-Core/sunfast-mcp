@@ -1,125 +1,106 @@
 # Sunfast MCP
 
-Servidor MCP remoto para que un cliente de Sunfast, desde su Claude o su ChatGPT, consulte sus cargas, rastree un folio, cotice un viaje y pida un camión.
+Servidor MCP que hice para el Hackathon MCP Sunfast (5 de diciembre de 2026). Sirve para que un cliente de Sunfast conecte su Claude o su ChatGPT y desde ahí vea sus cargas, rastree un folio, cotice un viaje o pida un camión, sin tener que mandar un correo.
 
-- MCP por Streamable HTeTP en `https://<tu-dominio>/mcp`
-- OAuth 2.1 con PKCE y registro dinámico de clientes (lo qu piden los conectores de Claude y ChatGPT)
-- Inicio de sesión con correo + código (usuarios de `data/sunfast-demo.json`)
-- Python 3.10+ con el SDK oficial `mcp` (`MCPServer`)
-
-## Herramientas
-
-| Herramienta | Qué hace |
-| --- | --- |
-| `mis_cargas(estado?)` | Cargas de la empresa del usuario, con filtro opcional por estado ("En tránsito", etc.). |
-| `rastrear(folio)` | Detalle de una carga. Si el folio es de otra empresa o no existe: "No encuentro esa carga en tu cuenta." |
-| `cotizar(origen, destino, equipo)` | Precio por viaje en MXN, sin IVA. |
-| `pedir_camion(origen, destino, fecha, equipo, producto?)` | Registra la solicitud, devuelve `SF-0001`, `SF-0002`… y manda un aviso al webhook. |
-
-## Qué revisa el juez
-
-| Paso | Dónde se cumple |
-| --- | --- |
-| **1 · Conectar** | OAuth con login en `server.py → SunfastOAuth` y `login.py`. `mis_cargas(estado="En tránsito")` pasa por `logic.py → visible_trips()` y a Ana solo le sale el folio 20418. |
-| **2 · Candado** | `logic.py → track()` responde igual si el folio es de otra empresa (20431) o no existe. `logic.py → public_trip()` es una lista blanca: el costo del transportista (`interno`) nunca sale. |
-| **3 · Cotizar** | `logic.py → quote()`: Guadalajara → Ensenada, Seco = 75,000 MXN por viaje, sin IVA. |
-| **4 · Pedir camión** | `logic.py → build_order()` genera `SF-0001`; `server.py → pedir_camion` manda el aviso al webhook. |
-| **A · Código seguro** | Sin llaves en el repo (`.env` está en `.gitignore`; solo se sube `.env.example`). El usuario sale del token (`server.py → current_user()`) y el filtro por empresa está en `logic.py → visible_trips()`. |
-| **B · Código claro** | `quote(..., margen=...)` recibe el margen como parámetro. Cómo correrlo: ver "Correr en local". |
-
-## Seguridad (candado)
-
-- **El usuario sale del token OAuth**, nunca de un parámetro: `server.py → current_user()`.
-- **Filtro por empresa en el servidor:** `logic.py → visible_trips()`. Un cliente solo ve viajes con su `empresa`.
-- **Lista blanca de campos:** `logic.py → public_trip()`. Nunca sale `interno` (proveedor, costo) ni documentos con `interno: true`. Tampoco se expone `precio_cliente`, para que el asistente no lo confunda con el pago al transportista.
-- La cotización devuelve solo el precio final, nunca proveedores ni costos.
-- No hay llaves en el repo: todo va en variables de entorno (`.env` está en `.gitignore`).
-
-## Cotización
-
-```
-precio = promedio(3 costos más bajos) ÷ (1 − margen), redondeado hacia arriba
-```
-
-En `logic.py → quote()`:
-1. Costos con la misma ruta (origen y destino) y el mismo equipo.
-2. De cada proveedor, solo su costo más reciente.
-3. Solo si sigue vigente: `fecha + vigencia_dias >= hoy`.
-4. Con menos de 3 costos no hay precio automático.
-
-`margen` es parámetro de la función (por defecto la variable `MARGEN`, o `0.12` del JSON). Guadalajara → Ensenada, Seco = **75,000 MXN**.
+Está hecho en Python con el SDK oficial de MCP. El conector vive en `/mcp` y el inicio de sesión va por OAuth con PKCE y registro dinámico, que es lo que piden Claude y ChatGPT para un conector personalizado. Para entrar se usa el correo y el código de los usuarios de `data/sunfast-demo.json`.
 
 ## Correr en local
 
+Necesitas Python 3.10 o más nuevo.
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+.venv\Scripts\activate          # Mac/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env               # Windows: copy .env.example .env
-# edita .env: pon SECRET_KEY y, si quieres, WEBHOOK_URL
-python server.py                   # o: uvicorn server:app --port 8000
+copy .env.example .env          # Mac/Linux: cp .env.example .env
+python server.py
 ```
 
-El servidor queda en `http://localhost:8000` (el conector va en `/mcp`).
+Queda en `http://localhost:8000` y el MCP en `http://localhost:8000/mcp`.
 
-## Publicar (URL pública)
+En `.env` conviene poner un `SECRET_KEY` (el comando para generarlo viene en el mismo archivo). Sin él el servidor arranca igual, pero las sesiones se pierden cada vez que lo reinicias. `WEBHOOK_URL` es a dónde llega el aviso cuando alguien pide un camión; si no la pones, el pedido se registra pero no le avisa a nadie.
 
-Un celular no llega a tu `localhost`, así que el servidor necesita una URL https.
-
-### Opción A: Render (gratis)
-
-1. Sube este repo a GitHub.
-2. En [render.com](https://render.com): **New → Blueprint** y elige el repo (usa `render.yaml`). O **New → Web Service** con:
-   - Build: `pip install -r requirements.txt`
-   - Start: `uvicorn server:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'`
-3. Variables de entorno: `WEBHOOK_URL` (la pide Render al crear el Blueprint) y `SECRET_KEY` (el Blueprint la genera sola). `PUBLIC_URL` no hace falta en Render: el servidor usa `RENDER_EXTERNAL_URL`. Si en otro hosting la necesitas, ponla sin `/mcp`.
-4. Abre `https://<tu-app>.onrender.com/`: debe responder `{"ok": true, ...}` con tu URL en `mcp`.
-
-El plan gratis se duerme tras 15 min sin uso y tarda ~50 s en despertar. Para evitarlo, crea en [cron-job.org](https://cron-job.org) un `GET https://<tu-app>.onrender.com/` cada 10 minutos.
-
-Si el servidor se reinicia o se duerme, el conector **sigue funcionando**: el registro de cliente OAuth va firmado dentro del `client_id` y los tokens con `SECRET_KEY`. Mientras `SECRET_KEY` no cambie, nadie tiene que volver a conectar. Lo único que se reinicia es el contador de referencias `SF-0001`.
-
-### Opción B: túnel desde tu laptop (sin cuenta)
+### Pruebas
 
 ```bash
-python server.py
-cloudflared tunnel --url http://localhost:8000    # te da https://xxxx.trycloudflare.com
+pytest -q
 ```
 
-Pon esa URL en `PUBLIC_URL` dentro de `.env` y reinicia `python server.py`. La URL cambia cada vez que reinicias el túnel.
+Están en `tests/`. Revisan la cotización (incluido Guadalajara–Ensenada en seco = 75,000), que un cliente no vea viajes de otra empresa ni datos internos, la pantalla de login y el flujo de OAuth.
 
-## Webhook del aviso
+## Herramientas
 
-- Rápido: abre [webhook.site](https://webhook.site), copia tu URL única y ponla en `WEBHOOK_URL`.
-- Slack (Incoming Webhook) o Discord: también sirven; el JSON trae `text` (Slack) y `content` (Discord).
+- `mis_cargas(estado)`: las cargas de tu empresa. El estado es opcional ("En tránsito", "Entregado", etc.).
+- `rastrear(folio)`: el detalle de una carga. Si el folio no existe o es de otra empresa contesta lo mismo: "No encuentro esa carga en tu cuenta."
+- `cotizar(origen, destino, equipo)`: precio por viaje en MXN, sin IVA.
+- `pedir_camion(origen, destino, fecha, equipo, producto)`: registra la solicitud, regresa una referencia (SF-0001, SF-0002…) y manda el aviso al webhook.
 
-Cuerpo que se envía:
+## Cómo se cotiza
+
+Es la fórmula del reto:
+
+```
+precio = promedio de los 3 costos más bajos / (1 - margen), redondeado hacia arriba
+```
+
+Está en `quote()` de `logic.py`. Solo toma costos de la misma ruta y el mismo equipo; de cada proveedor usa nada más su costo más reciente, y lo descarta si ya venció (`fecha + vigencia_dias` antes de hoy). Si quedan menos de tres, no da precio y responde que un ejecutivo mandará la cotización.
+
+El margen es un parámetro de la función:
+
+```python
+quote(data, "Guadalajara", "Ensenada", "Seco", margen=0.12)
+```
+
+Si no se lo pasas, usa la variable de entorno `MARGEN` y, si tampoco está, el 0.12 del JSON. Hay una prueba que lo cambia a 0.20 para comprobar que sí se usa.
+
+## Seguridad
+
+- El usuario se saca del token de OAuth (`current_user()` en `server.py`). Ninguna herramienta recibe el correo ni la empresa como parámetro, así que el modelo no puede pedir datos de otro cliente.
+- El filtro por empresa se hace en el servidor, en `visible_trips()` de `logic.py`.
+- Cada viaje sale por `public_trip()`, que copia solo los campos permitidos. El bloque `interno` (proveedor y costo) nunca sale, ni los documentos marcados como internos. Tampoco mando `precio_cliente`, para que el asistente no lo confunda con lo que se le paga al transportista.
+- La cotización solo regresa el precio final, nunca proveedores ni costos.
+- No hay llaves en el repo. Todo va en variables de entorno; `.env` está en `.gitignore` y solo se sube `.env.example`, vacío.
+
+## Publicarlo
+
+El juez prueba desde un celular, así que hace falta una URL pública con https. Hay dos formas sencillas.
+
+**Render.** Sube el repo a GitHub y en render.com crea un Blueprint con él (lee `render.yaml`). Te va a pedir `WEBHOOK_URL`; `SECRET_KEY` la genera Render y `PUBLIC_URL` no hace falta, porque el servidor usa `RENDER_EXTERNAL_URL`. Para comprobar, abre la URL de tu app: tiene que responder `{"ok": true, ...}`.
+
+El plan gratis se duerme a los 15 minutos sin uso y tarda unos 50 segundos en despertar. Si no quieres que pase, programa un GET a la URL cada 10 minutos (por ejemplo con cron-job.org). Aunque se duerma o se reinicie, el conector sigue funcionando sin volver a conectarlo, porque el registro del cliente OAuth y los tokens van firmados con `SECRET_KEY`. Lo único que se reinicia es el contador de referencias SF.
+
+**Túnel desde tu compu.** Corre `python server.py` y en otra terminal:
+
+```bash
+cloudflared tunnel --url http://localhost:8000
+```
+
+Copia la URL que te da (`https://algo.trycloudflare.com`), ponla como `PUBLIC_URL` en `.env` sin `/mcp` y reinicia el servidor. La URL cambia cada vez que levantas el túnel.
+
+## Webhook
+
+Lo más rápido es webhook.site: copias tu URL y la pones en `WEBHOOK_URL`. También sirve un Incoming Webhook de Slack o de Discord, porque el JSON trae el resumen en `text` (Slack) y en `content` (Discord). Lo que llega se ve más o menos así:
 
 ```json
 {"referencia": "SF-0001", "empresa": "Agrícola Demo Uno", "ruta": "Hermosillo → Tijuana",
  "fecha": "2026-12-07", "equipo": "Refrigerado", "producto": "Uva de mesa", "text": "SF-0001 · ..."}
 ```
 
-## Conectar en Claude
+## Conectarlo en Claude o ChatGPT
 
-Configuración → Conectores → **Agregar conector personalizado** → URL `https://<tu-dominio>/mcp`. Te manda a la pantalla de Sunfast: entra con `ana@uno.example` / `UNO-DEMO-2026`.
+En Claude: Configuración, Conectores, Agregar conector personalizado, y pegas `https://<tu-dominio>/mcp`. Te lleva a la pantalla de inicio de sesión de Sunfast; para probar entra con `ana@uno.example` y el código `UNO-DEMO-2026`.
 
-En ChatGPT: Configuración → Conectores (modo desarrollador) → crear, con la misma URL y autenticación OAuth.
+En ChatGPT es parecido: Configuración, Conectores (modo desarrollador), y creas uno con la misma URL y autenticación OAuth.
 
-## Estructura
+## Archivos
 
-```
-server.py              MCP + OAuth + webhook
-login.py               pantalla de inicio de sesión (ruta /login y su CSS)
-templates/             HTML del login y de la página "solicitud vencida"
-static/                estilos, logo, favicon y fuentes del login (claro y oscuro)
-logic.py               candado, cotización y pedidos (sin HTTP; fácil de probar)
-data/sunfast-demo.json datos de prueba del reto
-requirements.txt       dependencias
-.env.example           variables de entorno (copiar a .env)
-render.yaml, Procfile  publicación en Render
-```
+- `server.py`: el servidor MCP, el OAuth y el envío al webhook.
+- `logic.py`: la lógica de negocio (filtro por empresa, cotización y pedidos). No sabe nada de HTTP, por eso es fácil de probar.
+- `login.py`, `templates/` y `static/`: la pantalla de inicio de sesión.
+- `data/sunfast-demo.json`: los datos de prueba del reto.
+- `tests/`: las pruebas.
+- `render.yaml` y `Procfile`: para publicar en Render.
 
-Marca del login: colores (marino `#001558`, oro `#eac052`) y logo tomados del material oficial del hackatón; tipografía Bricolage Grotesque con licencia SIL OFL (`static/fonts/OFL.txt`).
+Los colores y el logo del login los tomé del material del hackatón. La tipografía es Bricolage Grotesque, con licencia SIL OFL (`static/fonts/OFL.txt`).
 
-Notas: las referencias SF y los códigos de autorización de un solo uso viven en memoria (se reinician con el servidor). Los clientes OAuth y los tokens van firmados con `SECRET_KEY`, así siguen sirviendo después de un reinicio.
+Las referencias SF y los códigos de autorización de un solo uso se guardan en memoria, así que se reinician con el servidor.
