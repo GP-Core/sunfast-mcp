@@ -1,0 +1,15 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Editores y herramientas locales
+CLAUDE.md
+.vscode/
+.idea/
+
+# Sistema operativo
+Thumbs.db
+.DS_Store

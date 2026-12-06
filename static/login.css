@@ -1,0 +1,253 @@
+/* Pantalla de inicio de sesión de Sunfast Logistics (paso /login de OAuth).
+   Identidad tomada del PDF oficial del hackatón: marino #001558, oro #eac052,
+   tipografía Bricolage Grotesque (SIL OFL, ver static/fonts/OFL.txt). Sin JS. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("/static/fonts/bricolage-grotesque-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("/static/fonts/bricolage-grotesque-600.woff2") format("woff2");
+}
+
+:root {
+  color-scheme: light dark;
+  --marino: #001558;
+  --marino-profundo: #00092e;
+  --oro: #eac052;
+
+  /* Modo claro: tarjeta blanca sobre el escenario marino */
+  --tarjeta: #ffffff;
+  --campo: #ffffff;
+  --texto: #001558;
+  --secundario: #4a5578;
+  --borde: #8a93ad;
+  --borde-hover: #5a6485;
+  --boton: #001558;
+  --boton-hover: #0a2470;
+  --boton-activo: #00092e;
+  --boton-texto: #ffffff;
+  --anillo: rgb(234 192 82 / 0.7);
+  --anillo-boton: #001558;
+  --error: #c4000f;
+  --error-fondo: #fff1f1;
+  --curva: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tarjeta: #0b1d5c;
+    --campo: #061148;
+    --texto: #f2f4fa;
+    --secundario: #b4bcd6;
+    --borde: #7482b8;
+    --borde-hover: #a3aed6;
+    --boton: #eac052;
+    --boton-hover: #f2cf72;
+    --boton-activo: #d9ae3d;
+    --boton-texto: #001558;
+    --anillo: rgb(234 192 82 / 0.75);
+    --anillo-boton: #eac052;
+    --error: #ff9a92;
+    --error-fondo: #3a1220;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  color: var(--texto);
+  background: linear-gradient(160deg, var(--marino) 0%, var(--marino-profundo) 100%) fixed;
+  font: 400 17px/1.47 "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.011em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Textura de puntos, como la banda del PDF: se desvanece hacia la esquina opuesta. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(rgb(255 255 255 / 0.22) 1px, transparent 1.6px) 0 0 / 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 0% 0%, #000, transparent 70%);
+  mask-image: radial-gradient(ellipse 70% 60% at 0% 0%, #000, transparent 70%);
+}
+
+.pagina {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1.25rem, 5vw, 3rem);
+}
+
+.escenario {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.logo {
+  display: block;
+  width: 112px;
+  height: auto;
+}
+
+.tarjeta {
+  width: 100%;
+  padding: 40px;
+  background: var(--tarjeta);
+  border-radius: 24px;
+}
+
+.etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--secundario);
+}
+
+.etiqueta::before {
+  content: "";
+  width: 20px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--oro);
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.125;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.intro {
+  margin: 8px 0 28px;
+  color: var(--secundario);
+  text-wrap: pretty;
+}
+
+.intro strong { color: var(--texto); font-weight: 600; }
+
+.campo + .campo { margin-top: 16px; }
+
+label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 17px; /* 16 px o más evita el zoom automático de iOS */
+  color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  transition: border-color 0.3s var(--curva), box-shadow 0.3s var(--curva);
+}
+
+input:hover { border-color: var(--borde-hover); }
+
+input:focus { outline: 2px solid transparent; /* visible en modo de alto contraste */ }
+
+input:focus-visible {
+  border-color: var(--texto);
+  box-shadow: 0 0 0 4px var(--anillo);
+}
+
+input[aria-invalid="true"] { border-color: var(--error); }
+
+button {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 28px;
+  padding: 12px 22px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--boton-texto);
+  background: var(--boton);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.3s var(--curva), transform 0.15s var(--curva);
+}
+
+button:hover { background: var(--boton-hover); }
+
+button:active { background: var(--boton-activo); transform: scale(0.98); }
+
+button:focus { outline: 2px solid transparent; }
+
+button:focus-visible { box-shadow: 0 0 0 3px var(--tarjeta), 0 0 0 6px var(--anillo-boton); }
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--error);
+  background: var(--error-fondo);
+  border-radius: 12px;
+}
+
+.error svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+
+.nota {
+  margin: 24px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--secundario);
+  text-wrap: pretty;
+}
+
+@media (max-width: 734px) {
+  .escenario { gap: 20px; }
+  .logo { width: 96px; }
+  .tarjeta { padding: 28px 24px; border-radius: 20px; }
+  h1 { font-size: 28px; line-height: 1.14; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tarjeta { animation: entrar 0.6s var(--curva) both; }
+}
+
+@keyframes entrar {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, input { transition: none; }
+  button:active { transform: none; }
+}

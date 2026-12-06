@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#001558">
+<meta name="robots" content="noindex">
+<title>Inicia sesión · Sunfast Logistics</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="preload" href="/static/fonts/bricolage-grotesque-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/login.css">
+</head>
+<body>
+<main class="pagina">
+  <div class="escenario">
+    <img class="logo" src="/static/logo.png" width="112" height="121" alt="Sunfast Logistics">
+    <section class="tarjeta" aria-labelledby="titulo">
+      <p class="etiqueta">Portal de clientes</p>
+      <h1 id="titulo">Inicia sesión</h1>
+      <p class="intro">Conecta <strong>$cliente</strong> con tu cuenta de Sunfast.</p>
+      $error
+      <form method="post" action="/login">
+        <input type="hidden" name="req" value="$req">
+        <div class="campo">
+          <label for="email">Correo</label>
+          <input id="email" name="email" type="email" inputmode="email" autocomplete="username"
+                 autocapitalize="none" spellcheck="false" required value="$email"$invalido>
+        </div>
+        <div class="campo">
+          <label for="codigo">Código de cliente</label>
+          <input id="codigo" name="codigo" type="text" autocomplete="current-password"
+                 autocapitalize="characters" autocorrect="off" spellcheck="false" required$invalido>
+        </div>
+        <button type="submit">Continuar</button>
+      </form>
+      <p class="nota">Tu código no se comparte con $cliente. Solo recibe permiso para consultar tus cargas.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: sunfast-mcp
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # PUBLIC_URL no se pone: server.py usa RENDER_EXTERNAL_URL, que Render define solo.
+      - key: SECRET_KEY
+        generateValue: true
+      - key: WEBHOOK_URL
+        sync: false
+      - key: MARGEN
+        value: "0.12"
